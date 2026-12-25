@@ -51,6 +51,7 @@ data class Rating(val rating: String)
 fun Response<Unit>.isGone() = isSuccessful || code() == 404
 
 interface LearningApi {
+    @GET("api/v1/discover/picks") suspend fun discoveryPicks(@HttpQuery("interest") interests: List<String>): DiscoveryPicks
     @GET("api/v1/feed/today") suspend fun feed(): List<Insight>
     @GET("api/v1/library") suspend fun library(): List<Insight>
     @GET("api/v1/insights/{id}") suspend fun insight(@Path("id") id: String): Insight

@@ -6,6 +6,7 @@ import time
 from .config import get_settings
 from .database import session_factory
 from .discovery import refresh_due_feed
+from .discovery_pilot import seed_sources
 from .forget import purge_note_payloads
 from .services import claim_job, fail_job, process_job
 
@@ -34,6 +35,8 @@ def main():
     logging.basicConfig(level=logging.INFO)
     settings = get_settings()
     factory = session_factory(settings.database_url)
+    if settings.starter_sources_enabled:
+        seed_sources(factory)
     while True:
         try:
             if not run_once(factory, settings):

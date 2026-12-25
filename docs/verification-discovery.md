@@ -1,5 +1,75 @@
 # Discovery verification
 
+## Android discovery pilot (2026-11-29)
+
+The first pilot bundles 12 feeds, including Global Voices for Latin America
+and Euractiv for Europe. Al Jazeera replaced the trial's Middle East Eye
+endpoint after that endpoint intermittently returned an unsupported encoding.
+All 12 final sources completed automatic initial refreshes through the worker
+in a temporary SQLite database. Restarting source registration kept the same
+subscriptions, and the worker did not immediately refetch them. The
+authenticated recommendations endpoint returned six picks for Technology
+and Asia & the Pacific, with article links and matched interests.
+
+The Android debug build, 388 JVM unit tests, lint, and APK signature verification
+passed. The APK installed on an API 30 emulator, connected to the live local
+API, saved Technology as an interest, displayed a matching recommendation, and
+opened the original Ars Technica link in the emulator browser. The SQLite
+backend suite passed 656 tests, and the scoped PostgreSQL discovery and topics
+suite passed 57 tests. The broader PostgreSQL run stalled on a teardown lock.
+
+Discovery uses topic and source signals, publication freshness, and publisher
+diversity. It makes no inference calls. The remaining editorial check is the
+seven-day pilot to see which articles are consistently worth opening.
+
+## Live starter-source trial (2026-11-29)
+
+Ten candidate feeds successfully subscribed through the authenticated
+`POST /api/v1/feeds` endpoint using the production fetcher and parser, a
+temporary SQLite database, and no model calls. These are proposed starter
+sources for the first deployment. The coverage labels describe each
+publisher's focus and can guide catalog selection.
+
+| Source | Proposed coverage |
+| --- | --- |
+| [Ars Technica Features](https://feeds.arstechnica.com/arstechnica/features) | Technology, computing, science |
+| [Carbon Brief](https://www.carbonbrief.org/feed) | Climate science, energy, international climate policy |
+| [The Interpreter](https://www.lowyinstitute.org/the-interpreter/rss.xml) | Diplomacy and security across Asia and the Pacific |
+| [The Diplomat](https://thediplomat.com/feed/) | East, Southeast and South Asian politics and security |
+| [African Arguments](https://africanarguments.org/feed/) | African politics, development and regional affairs |
+| [Middle East Eye](https://www.middleeasteye.net/rss) | Middle East and North Africa. Prefer standalone articles during ranking. |
+| [Phenomenal World](https://phenomenalworld.org/feed/) | Political economy, industry, trade and development |
+| [The Conversation](https://theconversation.com/global/articles.atom) | Research-led explanations across science, society and policy |
+| [Quanta Magazine](https://www.quantamagazine.org/feed/) | Mathematics, computing and fundamental science |
+| [JSTOR Daily](https://daily.jstor.org/feed/) | History, culture and society |
+
+Dedicated regional feeds for Latin America and continental Europe are still
+needed for wider coverage. The sampled Americas Quarterly RSS endpoint returned
+403 during the initial fetch, and the Carnegie endpoint tested returned HTML.
+Carbon Brief's sampled response was 1,015,958 bytes, close to the parser's
+1,048,576-byte limit, so recheck it during sustained polling.
+
+### What the current ranking surfaced
+
+After loading the feeds, two sample profiles were tested with pinned topics and
+`GET /api/v1/discover?sort=relevance&limit=10`.
+
+- With broad world-affairs labels and regions, only three of the top ten had a
+  positive match score. The first pick was an analysis of why Arctic shipping
+  routes cannot replace Middle Eastern ones. The next was a live-blog entry
+  titled “Morning update.” [Shipping analysis](https://www.lowyinstitute.org/the-interpreter/why-the-arctic-cannot-replace-the-middle-east-s-shipping-lanes)
+- Specific terms such as `china`, `india`, `energy`, and `climate` yielded more
+  matches, including an article on African electrification and an analysis of
+  China–US AI talks. An airline schedule update also ranked fourth on its
+  headline match for India. The pin API rejected `AI`, so the technology
+  interest needs a mapping that can handle short terms. [African electrification](https://africanarguments.org/2026/11/electrification-in-africa-means-closing-the-energy-access-gap-and-reducing-energy-poverty/) · [China–US AI talks](https://thediplomat.com/2026/11/what-happened-to-the-china-us-ai-talks/)
+
+For the next ranking pass, map broad interests to source coverage and specific
+article signals, prefer standalone explanations over rolling updates, and
+compare the resulting shortlists on relevance, freshness, and source variety.
+This trial covers one live subscription and ranking pass. It leaves scheduled
+polling, restart recovery, and the Android shortlist unverified.
+
 ## Feed discovery (PR-F, backend only)
 
 Verified on 2026-10-23 with Python 3.13.13 and frozen dependencies: `uv run

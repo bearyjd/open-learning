@@ -44,7 +44,42 @@ acceptance result, limitations, and rollback implications in the PR. Documentati
 changes use link/content checks and separate review. Never describe fixture
 tests as live acceptance or a proposed feature as shipped.
 
-## 3. Immediate delivery: close the learning loop
+## 3. First deployment: discover worthwhile articles
+
+When you open the Android app, it should show a short list of articles worth
+your time. Pick a few topics and regions during setup, then let the app find
+articles for you. Start with technology, international politics, world affairs,
+economics, science, and society, with regions selectable alongside topics.
+
+1. **Curate the starter sources.** Ship a catalog of RSS/Atom feeds mapped to
+   topics and regions. Favor explanatory reporting, primary sources where
+   useful, and publications based in the regions they cover. Check live feeds
+   and sample recent articles before including them. Users can start with the
+   catalog without entering feed URLs.
+2. **Schedule and rank discovery.** Reuse the existing feed polling, deduplication,
+   and topic ranking. Check scheduled polling against real feeds and after a
+   service restart. Favor articles that explain an important development or
+   teach something reusable. Keep the shortlist varied across sources and
+   make room for an occasional strong pick outside selected interests.
+3. **Show the shortlist on Android.** Present a few fresh picks with the
+   headline, publisher, date when available, and the topic or region that
+   matched. Open the original article directly. Add a simple way to mark a
+   recommendation worthwhile or irrelevant so the pilot can guide ranking.
+
+For the first phone pilot, verify that picks arrive automatically from the
+starter sources after interests are selected. Use the shortlist for seven days.
+An initial target is at least two articles worth opening on five of those days,
+without manually adding feeds or searching for articles. Review missed days for
+source coverage, ranking, and polling problems.
+
+Extracting key points and building a digest come after the discovery pilot.
+The first deployment can operate with publisher metadata, topic matches, and
+article links, without model inference in the discovery path.
+
+See [discovery verification](verification-discovery.md) for the backend work
+already tested and the remaining live-feed checks.
+
+### Learning loop and follow-on work
 
 ### PR-A — Verify the complete Android article workflow
 
@@ -167,9 +202,11 @@ integration are outside scope.
 
 ## 6. MVP exit and release operations
 
-The first personal-use MVP requires PR-A, PR-B, PR-D, and PR-E with quality gates passing and
-local inference supported. OpenRouter is an optional MVP enhancement. RSS,
-additional formats, semantic retrieval, and personalization are staged expansions.
+The first personal-use deployment is the discovery pilot in section 3. Apply the
+release checks below to that deployment. The learning-loop MVP follows with
+PR-A, PR-B, PR-D, and PR-E, passing model quality gates, and local inference
+support. OpenRouter remains optional. Additional formats and semantic retrieval
+are staged expansions.
 
 **PR-O — Upgrade, backup, and security release readiness:** Validate migrations
 from the previous release, encrypted/private backup handling, restore into a fresh

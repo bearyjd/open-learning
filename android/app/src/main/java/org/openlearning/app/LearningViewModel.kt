@@ -165,6 +165,9 @@ class LearningViewModel(application: Application, savedState: SavedStateHandle) 
             }
         }
     }
+    suspend fun discoveryPicks(config: Connection, interests: List<String>): DiscoveryPicks =
+        container.repository(config).api.discoveryPicks(interests)
+
     fun refresh() = request { repository ->
         supervisorScope {
             val results = listOf(async { repository.refreshFeed() }, async { repository.refreshLibrary() })
