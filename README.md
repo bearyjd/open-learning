@@ -24,7 +24,9 @@ Google Play Services, or hosted accounts.
 ## Run locally
 
 Requirements: Python 3.12+, uv, and Podman with a Compose provider (or Docker
-Compose). The inference server runs separately. Start in the repository root:
+Compose). The discovery pilot runs with the API, database, and worker. Start a
+separate inference server when using card generation or tutoring. Start in the
+repository root:
 
 ```sh
 cp .env.example .env
@@ -32,8 +34,9 @@ python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 python3 -c 'import secrets; print(secrets.token_hex(32))'
 ```
 
-Put the first generated value in `OL_API_TOKEN`, the second in
-`POSTGRES_PASSWORD`, and configure `OL_AI_BASE_URL` and `OL_AI_MODEL` in `.env`.
+In `.env`, put the first generated value in `OL_API_TOKEN` and the second in
+`POSTGRES_PASSWORD`. For local inference, configure `OL_AI_BASE_URL` and
+`OL_AI_MODEL`.
 Use URL-safe passwords because the database connection URL includes the password.
 Then run:
 
@@ -112,6 +115,14 @@ The Compose database deliberately has no host port. For direct Python developmen
 use a separate local PostgreSQL instance or a private development port mapping.
 
 ## Android
+
+The **Discover** screen recommends articles from bundled publishers. Start the
+Compose stack and connect the app, then tap **Choose interests** to select
+topics and regions. The worker subscribes to the starter feeds on startup and
+polls them in the background. Use **Refresh articles** to read the latest
+results after the first poll. Discovery does not require an inference server.
+Set `OL_STARTER_SOURCES_ENABLED=true` when starting the worker directly to
+enable automatic starter subscriptions outside Compose.
 
 Install a full JDK 17+ (the build was verified with Temurin 21) and Android SDK
 platform 36/build-tools 36.0.0. A JRE alone lacks required build tools. Set `ANDROID_HOME`

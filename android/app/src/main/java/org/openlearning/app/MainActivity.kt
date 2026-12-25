@@ -73,6 +73,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
     var destination by rememberSaveable { mutableStateOf(Destination.Discover) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var importText by rememberSaveable { mutableStateOf("") }
+    var sharedArticle by rememberSaveable { mutableStateOf(false) }
     // Only this flag survives process death; the note text is a Room-backed draft in the view model.
     var composingNote by rememberSaveable { mutableStateOf(false) }
     var showingNotes by rememberSaveable { mutableStateOf(false) }
@@ -80,7 +81,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
     LaunchedEffect(shared, accountReady, model.draftReady, model.limitsLoaded) { if (shared != null) {
         val route = routeShare(shared, model.limits)
         if (!shareDeferred(route, accountReady, model.draftReady, model.limitsLoaded)) {
-            importTextFor(route)?.let { importText = it }
+            importTextFor(route)?.let { importText = it; sharedArticle = true }
             if (route is ShareRoute.Note) model.receiveSharedNote(route)
             if (route is ShareRoute.TooLong) model.reportShareRejected(route)
             destination = Destination.Discover; composingNote = route is ShareRoute.Note; showingNotes = false; model.closeDetail(); consumeShare()
@@ -119,7 +120,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
                     } else when (destination) {
                         Destination.Discover -> if (composingNote) NoteEditor(model, state.busy) { composingNote = false }
                             else if (showingNotes) NotesList(state.notes, state.forgetWaiting, state.forgetFailed, model) { showingNotes = false }
-                            else Discover(state, importText, { importText = it }, { model.importUrl(importText); importText = "" }, { composingNote = true }, { showingNotes = true }, model)
+                            else Discover(state, importText, { importText = it }, { model.importUrl(importText); importText = ""; sharedArticle = false }, { composingNote = true }, { showingNotes = true }, model, connection?.takeIf { accountReady }, sharedArticle)
                         Destination.Library -> InsightList("Your library", "Keep the ideas you want to return to. Saved ideas stay readable offline.", state.library, "No saved ideas yet", "Save an idea from Discover to keep its explanation and source here.", model)
                         Destination.Learn -> InsightList("A little deeper", "Choose an idea. Your tutor explains it, then asks you to recall it in your own words.", state.library, "Choose something worth learning", "Save an idea first, then start a source-grounded conversation.", model, true)
                         Destination.Review -> ReviewScreen(state, model)
@@ -150,9 +151,10 @@ private enum class Destination(val title: String, val icon: ImageVector) {
         Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-@Composable private fun Discover(state: ScreenState, input: String, change: (String) -> Unit, import: () -> Unit, writeNote: () -> Unit, openNotes: () -> Unit, model: LearningViewModel) {
+@Composable private fun Discover(state: ScreenState, input: String, change: (String) -> Unit, import: () -> Unit, writeNote: () -> Unit, openNotes: () -> Unit, model: LearningViewModel, connection: Connection?, sharedArticle: Boolean) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item { PageTitle("Follow a good idea.", "Turn something you read into something you understand.") }
+        if (connection != null && !sharedArticle) item(key = "recommendations") { DiscoveryRecommendations(connection, model) }
         item {
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -166,6 +168,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
                 }
             }
         }
+        if (connection != null && sharedArticle) item(key = "recommendations") { DiscoveryRecommendations(connection, model) }
         if (state.jobs.isNotEmpty()) item { ImportJobs(state.jobs, model) }
         item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Today's ideas", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
@@ -201,7 +204,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
         items(items, key = { it.id }) { InsightCard(it, model, learn) }
     }
 }
-@Composable private fun SourceLink(url: String?, label: String = "Open original source") {
+@Composable internal fun SourceLink(url: String?, label: String = "Open original source") {
     val uri = LocalUriHandler.current
     if (url != null) TextButton(onClick = { runCatching { uri.openUri(url) } }, contentPadding = PaddingValues(0.dp)) {
         Icon(Icons.Default.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)); Text(label)

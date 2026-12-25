@@ -18,6 +18,7 @@ from .discovery import (
     lock_sqlite_writes,
     refresh_feed,
 )
+from .discovery_pilot import recommendations
 from .discovery_ranking import relevance_page
 from .fetching import FetchError
 from .models import DiscoveredItem, Feed
@@ -64,6 +65,10 @@ def _lock_item(db, item_id):
 
 
 def mount_discovery(api, database):
+    @api.get("/discover/picks")
+    def picks(interest: list[str] = Query(default=[], max_length=40), db=Depends(database)):
+        return recommendations(db, interest)
+
     @api.post("/feeds", status_code=201, response_model=FeedOutput)
     def subscribe(payload: FeedInput, request: Request):
         return create_feed(request.app.state.factory, request.app.state.settings, payload.url)
