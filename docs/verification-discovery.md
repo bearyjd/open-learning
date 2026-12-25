@@ -1,5 +1,16 @@
 # Discovery verification
 
+## Pick feedback (2026-12-25)
+
+Backend: Ruff clean; 666 passed, 50 skipped on SQLite; 712 passed, 4 skipped on
+PostgreSQL 16. Migration 0008 upgrade, check, downgrade and re-upgrade passed on
+both databases. Tests cover undo, changed ratings, pruning, rediscovery, one article
+in two feeds, authentication, cache headers and removed starter feeds.
+
+Android: debug and acceptance builds, lint and 394 JVM tests passed, including the
+rating and undo HTTP requests. The rating buttons have not been run on a device or
+emulator, and no instrumented test covers them.
+
 ## Android discovery pilot (2026-11-29)
 
 The first pilot bundles 12 feeds, including Global Voices for Latin America

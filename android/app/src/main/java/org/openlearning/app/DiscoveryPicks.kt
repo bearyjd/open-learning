@@ -38,7 +38,24 @@ data class ArticlePick(
     val publisher: String,
     val publishedAt: String?,
     val matchedInterests: List<String>,
+    val rating: String? = null,
 )
+data class PickRating(val rating: String, val interests: List<String>)
+
+const val WORTHWHILE = "worthwhile"
+const val NOT_FOR_ME = "not_for_me"
+
+/** What a rated card says next to Undo; null while the pick is unrated. */
+fun ratingLabel(rating: String?): String? = when (rating) {
+    null -> null
+    WORTHWHILE -> "Marked worth reading"
+    NOT_FOR_ME -> "Marked not for me"
+    else -> "Rated"
+}
+
+fun DiscoveryPicks.withRating(id: String, rating: String?) =
+    copy(items = items.map { if (it.id == id) it.copy(rating = rating) else it })
+
 data class DiscoveryPicks(val interests: List<DiscoveryInterest>, val items: List<ArticlePick>)
 
 @Composable
@@ -54,6 +71,20 @@ internal fun DiscoveryRecommendations(config: Connection, model: LearningViewMod
     var refreshing by remember(scope) { mutableStateOf(true) }
     var refresh by remember(scope) { mutableIntStateOf(0) }
     var editing by remember(scope) { mutableStateOf(false) }
+    var saving by remember(scope) { mutableStateOf(emptySet<String>()) }
+    var unsaved by remember(scope) { mutableStateOf<String?>(null) }
+
+    fun rate(pick: ArticlePick, rating: String?) {
+        saving = saving + pick.id
+        unsaved = null
+        model.ratePick(config, pick.id, rating, selected.sorted()) { saved ->
+            saving = saving - pick.id
+            if (saved) {
+                response = response?.withRating(pick.id, rating)
+                refresh++ // Replaces any load that started before the rating was stored.
+            } else unsaved = pick.id
+        }
+    }
 
     LaunchedEffect(config, lifecycle, selected, refresh) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -88,17 +119,7 @@ internal fun DiscoveryRecommendations(config: Connection, model: LearningViewMod
         }
         if (failed && response != null) Text("Refresh failed. Showing the last recommendations.")
         response?.items.orEmpty().forEach { pick ->
-            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(pick.title, style = MaterialTheme.typography.titleMedium)
-                    val details = listOfNotNull(pick.publisher, pick.publishedAt?.take(10))
-                    Text(details.joinToString(" · "), style = MaterialTheme.typography.labelMedium)
-                    if (pick.matchedInterests.isNotEmpty()) {
-                        Text(pick.matchedInterests.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                    }
-                    SourceLink(pick.url, "Read article")
-                }
-            }
+            PickCard(pick, saving = pick.id in saving, unsaved = unsaved == pick.id) { rate(pick, it) }
         }
     }
     if (editing) {
@@ -106,6 +127,34 @@ internal fun DiscoveryRecommendations(config: Connection, model: LearningViewMod
             selected = it
             preferences.edit().putStringSet(scope, it).apply()
             editing = false
+        }
+    }
+}
+
+@Composable
+internal fun PickCard(pick: ArticlePick, saving: Boolean, unsaved: Boolean, onRate: (String?) -> Unit) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(pick.title, style = MaterialTheme.typography.titleMedium)
+            if (pick.rating != NOT_FOR_ME) {
+                val details = listOfNotNull(pick.publisher, pick.publishedAt?.take(10))
+                Text(details.joinToString(" · "), style = MaterialTheme.typography.labelMedium)
+                if (pick.matchedInterests.isNotEmpty()) {
+                    Text(pick.matchedInterests.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                }
+                SourceLink(pick.url, "Read article")
+            }
+            val label = ratingLabel(pick.rating)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (label == null) {
+                    TextButton(onClick = { onRate(WORTHWHILE) }, enabled = !saving) { Text("Worth reading") }
+                    TextButton(onClick = { onRate(NOT_FOR_ME) }, enabled = !saving) { Text("Not for me") }
+                } else {
+                    Text(label, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { onRate(null) }, enabled = !saving) { Text("Undo") }
+                }
+            }
+            if (unsaved) Text("Could not save. Check your server and try again.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

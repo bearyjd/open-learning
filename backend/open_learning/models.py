@@ -82,6 +82,32 @@ class PinnedTopic(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class PickFeedback(Base):
+    """One rating per article. It snapshots the pick because discovery rows are pruned."""
+
+    __tablename__ = "pick_feedback"
+    __table_args__ = (
+        CheckConstraint("rating IN ('worthwhile', 'not_for_me')", name="ck_pick_feedback_rating"),
+    )
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    # The latest rated discovery row, for undo after pruning. Deliberately no foreign key.
+    item_id: Mapped[str] = mapped_column(String(36), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    snippet: Mapped[str] = mapped_column(String(500))
+    publisher: Mapped[str] = mapped_column(Text)
+    matched_interests: Mapped[list[str]] = mapped_column(JSON, default=list)
+    rating: Mapped[str] = mapped_column(String(16))
+    rated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RemovedStarterFeed(Base):
+    """Bundled feeds the user unsubscribed from; startup seeding must not bring them back."""
+
+    __tablename__ = "removed_starter_feeds"
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Source(Base):
     __tablename__ = "sources"
     __table_args__ = (
