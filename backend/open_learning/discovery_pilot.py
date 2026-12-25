@@ -2,13 +2,17 @@
 
 from collections import Counter
 from datetime import UTC, timedelta
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
-from sqlalchemy import func, select, text
+from fastapi import HTTPException
+from sqlalchemy import delete, func, or_, select, text
 
 from .discovery import MAX_FEEDS, lock_sqlite_writes
-from .models import DiscoveredItem, Feed, now
+from .models import DiscoveredItem, Feed, PickFeedback, RemovedStarterFeed, now
 from .topics import TopicWeight, score_item
+
+# A rated pick keeps its place this long, so it can be undone and nothing new replaces it.
+RATED_VISIBLE = timedelta(hours=12)
 
 INTERESTS = {
     "technology": (
@@ -124,17 +128,90 @@ def seed_sources(factory):
             # Serialize admission with manually subscribed feeds.
             db.execute(text("SELECT pg_advisory_xact_lock(73240606)"))
         urls = set(db.scalars(select(Feed.url)))
-        missing = [url for url in SOURCES if url not in urls]
+        # Read after the feeds: a removal committed in between is then seen here.
+        urls_removed = set(db.scalars(select(RemovedStarterFeed.url)))
+        missing = [url for url in SOURCES if url not in urls | urls_removed]
         db.add_all(
             Feed(url=url, title=SOURCES[url][0]) for url in missing[: max(0, MAX_FEEDS - len(urls))]
         )
 
 
+def article_key(url):
+    """Identify an article by its https link without fragment, trailing slash or utm tracking.
+
+    The query is filtered, never re-encoded: a longer key could exceed PostgreSQL's index limit.
+    """
+    parts = urlsplit(url)
+    query = "&".join(
+        part for part in parts.query.split("&") if not part.lower().startswith("utm_")
+    )
+    return urlunsplit(("https", parts.netloc, parts.path.rstrip("/"), query, ""))
+
+
+def aware(value):
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+def interest_matches(article, coverage, interests):
+    """Return {interest id: score} for the selected interests this article matches."""
+    result = {}
+    for key in INTERESTS:
+        if key not in interests:
+            continue
+        signals, _ = score_item(article, [TopicWeight(term, 1, 0) for term in INTERESTS[key][1]])
+        if signals or key in coverage:
+            result[key] = min(signals, 4) + 2 * (key in coverage)
+    return result
+
+
+def lock_feedback(db):
+    lock_sqlite_writes(db)
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(73240607)"))
+
+
+def rate_pick(db, item_id, rating, interests):
+    lock_feedback(db)
+    found = db.execute(
+        select(DiscoveredItem, Feed)
+        .join(Feed, Feed.id == DiscoveredItem.feed_id)
+        .where(DiscoveredItem.id == item_id)
+    ).first()
+    if found is None:
+        # The article was pruned while still on screen: its rating can change, not begin.
+        row = db.scalar(select(PickFeedback).where(PickFeedback.item_id == item_id))
+        if row is None:
+            raise HTTPException(404, "Article not found")
+        row.rating, row.rated_at = rating, now()
+    else:
+        article, feed = found
+        publisher, coverage = SOURCES.get(feed.url, (feed.title, set()))
+        db.merge(
+            PickFeedback(
+                url=article_key(article.url),
+                item_id=article.id,
+                title=article.title,
+                snippet=article.snippet,
+                publisher=publisher,
+                matched_interests=list(interest_matches(article, coverage, interests)),
+                rating=rating,
+                rated_at=now(),
+            )
+        )
+    db.commit()
+
+
+def clear_feedback(db, item_id):
+    lock_feedback(db)
+    url = db.scalar(select(DiscoveredItem.url).where(DiscoveredItem.id == item_id))
+    match = PickFeedback.item_id == item_id
+    if url is not None:
+        match = or_(match, PickFeedback.url == article_key(url))
+    db.execute(delete(PickFeedback).where(match))
+    db.commit()
+
+
 def recommendations(db, interests):
-    selected = [key for key in INTERESTS if key in interests]
-    weights = {
-        key: tuple(TopicWeight(term, 1, 0) for term in INTERESTS[key][1]) for key in selected
-    }
     current = now()
     date = func.coalesce(DiscoveredItem.published_at, DiscoveredItem.created_at)
     rows = db.execute(
@@ -147,23 +224,25 @@ def recommendations(db, interests):
         )
         .order_by(date.desc(), DiscoveredItem.id)
     )
+    feedback = {
+        row.url: (row.rating, aware(row.rated_at))
+        for row in db.execute(select(PickFeedback.url, PickFeedback.rating, PickFeedback.rated_at))
+    }
     ranked = []
     for article, source_url in rows:
         path = urlsplit(article.url).path
         if "live-blog" in path or "liveblog" in path:
             continue
+        _, rated_at = feedback.get(article_key(article.url), (None, current))
+        if rated_at < current - RATED_VISIBLE:
+            continue
         publisher, coverage = SOURCES[source_url]
-        matches = []
-        published = article.published_at or article.created_at
-        if published.tzinfo is None:
-            published = published.replace(tzinfo=UTC)
+        published = aware(article.published_at or article.created_at)
         age_days = max(0, (current - published).days)
         score = max(0, 3 - age_days // 3)
-        for key in selected:
-            signals, _ = score_item(article, weights[key])
-            if signals or key in coverage:
-                matches.append(INTERESTS[key][0])
-                score += min(signals, 4) + 2 * (key in coverage)
+        found = interest_matches(article, coverage, interests)
+        score += sum(found.values())
+        matches = [INTERESTS[key][0] for key in found]
         if source_url == GENERAL_NEWS_FEED and not matches:
             # Fresh headlines from the general news wire should leave room for analysis.
             score -= 3
@@ -179,13 +258,7 @@ def recommendations(db, interests):
     ordered = [*matched[:4], *list(exploratory.values())[:2], *ranked] if matched else ranked
     picks, seen, counts = [], set(), Counter()
     for _, article, publisher, matches in ordered:
-        url = urlsplit(article.url)
-        query = tuple(
-            (key, value)
-            for key, value in parse_qsl(url.query, keep_blank_values=True)
-            if not key.lower().startswith("utm_")
-        )
-        identity = url.netloc, url.path.rstrip("/"), query
+        identity = article_key(article.url)
         if identity in seen or counts[publisher] >= 2:
             continue
         seen.add(identity)
@@ -198,6 +271,7 @@ def recommendations(db, interests):
                 "publisher": publisher,
                 "published_at": article.published_at,
                 "matched_interests": matches,
+                "rating": feedback.get(identity, (None,))[0],
             }
         )
         if len(picks) == 6:

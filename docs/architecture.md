@@ -133,6 +133,26 @@ No model, embedding, paid API or external search call is involved. Ranking does
 not fetch or automatically ingest articles. Android topics and ranking UI are
 outside this slice. See [discovery verification](verification-discovery.md).
 
+## Article pick feedback
+
+`GET /api/v1/discover/picks` returns up to six picks from the bundled feeds, each
+with a `rating` of `worthwhile`, `not_for_me` or null.
+`PUT /api/v1/discover/picks/{item_id}/feedback` stores a rating and the matched
+interests, `DELETE` on the same path removes it and is safe to repeat, and
+`GET /api/v1/discover/feedback` lists ratings newest first.
+
+Ratings live in `pick_feedback`, not on `discovered_items`, because discovery rows
+are pruned. Each row is keyed by the article link without its fragment, final
+slash or `utm_` parameters, and copies the title, snippet and publisher. The same
+article from two feeds therefore shares one rating, and a rediscovered article
+keeps it. A rated pick can stay in the list for 12 hours and is excluded afterwards.
+Ratings do not influence the score of other articles. Picks are still computed on
+each request, so newly polled articles can change the list during a day.
+
+Unsubscribing from a bundled feed records its URL in `removed_starter_feeds`, which
+startup seeding skips. Subscribing to that URL again clears the record. Migration
+0008 adds both tables; its downgrade deletes all ratings.
+
 ## Note versions (E2b-4)
 
 Editing a note's text creates a new version; old versions are kept, not destroyed.
