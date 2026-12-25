@@ -74,10 +74,71 @@ source coverage, ranking, and polling problems.
 
 Extracting key points and building a digest come after the discovery pilot.
 The first deployment can operate with publisher metadata, topic matches, and
-article links, without model inference in the discovery path.
+article links, without model inference in the discovery path. See the
+[feature sequence](#feature-sequence) for what follows.
 
 See [discovery verification](verification-discovery.md) for the backend work
 already tested and the remaining live-feed checks.
+
+### Feature sequence
+
+Based on [competitive research](competitive-research.md) from December 2026. The
+goal is one loop: open the phone, find something worth reading, and remember what
+mattered. Stages 1 and 2 need no language model, so failed model quality gates do
+not block them. Sizes are relative (S, M). Everything in this section is proposed
+unless its row says otherwise.
+
+**Stage 0: land the pilot.** Review and merge the starter sources, picks endpoint
+and Android shortlist. [PR #29](https://github.com/bearyjd/open-learning/pull/29)
+builds a second discovery interface over the same Android files. Keep the shortlist
+as the home screen, then bring over PR #29's feed and topic management as a
+secondary screen instead of merging it unchanged.
+
+**Stage 1: picks worth opening.** The first part of PR-P is required before the seven-day pilot
+starts, because the pilot cannot be scored without it.
+
+| Proposed PR | Deliverable | Acceptance | Size | Depends on |
+| --- | --- | --- | --- | --- |
+| PR-P: Pick feedback | Before the pilot: "Worth reading" and "Not for me", both undoable, stored in their own table with the title, snippet, publisher and matched interests, because discovery rows are pruned. After the pilot: "Already saw it", "Hide publisher", and selected interests stored on the server instead of the phone | Feedback survives pruning, reinstall and restart. A hidden publisher never appears. Skipped picks stay unlabeled. A pick shows when a preference affected it. Feedback can be deleted | M | Stage 0 |
+| PR-Q: Daily edition | Freeze up to six picks per day, group repeat coverage of one story, show fewer when candidates are weak, and end with a clear "done for today" | Same picks all day across refresh and restart. Tests cover day boundaries, time zones, concurrent requests and an empty catalog | S | PR-P |
+
+**Stage 1 exit:** the section 3 target, at least two articles worth opening on five
+of seven days. If it fails, fix sources and ranking before starting Stage 2.
+
+**Stage 2: read it, keep it, recall it.**
+
+| Proposed PR | Deliverable | Acceptance | Size | Depends on |
+| --- | --- | --- | --- | --- |
+| PR-R: Store articles before generating cards | Commit extracted text first and run card generation as a separate, retryable step. Today a model failure discards the article | With no model running, an imported article is stored and readable. Retry adds cards without duplicating the document. Lease, deduplication and forget behavior still pass | M | Stage 0 |
+| PR-S: Reader | "Read here" on a pick, clean text, offline copy, resume position, and a link to the original. Fall back to the browser when extraction is poor | Device test of offline reading and resume after process death. Truncated text is labeled. Articles can be forgotten, including the offline copy | M | PR-R |
+| PR-T: Highlight to card | Select a passage, then write or edit a question and answer with the quote attached. Generated cards become drafts that need approval before review | A card can be created with no model. Its quote matches the stored text exactly. Drafts never enter review. Existing saved cards migrate unchanged | M | PR-S |
+| PR-U: Offline review | Keep due reviews on the phone and send ratings later. Use the card's own question in place of "Explain in your own words" | Airplane-mode review syncs once with no repeated ratings. Forgotten sources disappear from cached reviews | M | PR-T |
+| PR-V: One daily reminder | Opt-in local notification at a chosen time, linking to today's picks or due reviews. No push service | Off by default, at most one per day, no article or note text on the lock screen, works without Google Play Services | S | PR-Q, PR-U |
+
+**Stage 2 exit:** over two weeks, at least one card made from a picked article in
+each week, and due reviews completed on most days they appear. These are starting
+targets. If cards are made but reviews are ignored, fix review before adding formats.
+
+**Stage 3: earn the automation.** These may be explored during Stage 2.
+
+| Proposed PR | Deliverable | Acceptance | Size | Depends on |
+| --- | --- | --- | --- | --- |
+| PR-W: Claim support gate | Check each generated claim against its quoted passage with a small verifier, and show the passage alone when support is weak. First candidate: MiniCheck-Flan-T5-Large (770M, MIT) | Pre-register thresholds. Report false accepts and usable yield on held-out cases. The verifier never replaces PR-B's independent review. Must fit beside the local model or run on CPU | M | PR-B |
+| PR-X: Learned ranking | Rank picks with TF-IDF and a linear model trained on PR-P feedback, keeping exploratory picks | Start only with enough labels to hold some out; about 100 is a first guess. Ship only if it beats the current rules on held-out feedback. Deleting feedback removes its influence | M | PR-P |
+
+**Stage 4: portability and scheduling.**
+
+| Proposed PR | Deliverable | Acceptance | Size | Depends on |
+| --- | --- | --- | --- | --- |
+| PR-Y: Export and OPML | Markdown export with quotes and source links, Anki-importable text, and OPML import and export | Round-trip OPML with another reader. Import the card file into Anki. Exports exclude forgotten content | M | PR-T |
+| PR-Z: FSRS trial | Replay stored review history through FSRS and compare its recall predictions with the current schedule | Adopt only if it predicts this user's history better. Existing due dates migrate reversibly | M | PR-U and several hundred reviews |
+
+**Not now:** infinite feeds, breaking-news alerts, streaks and points, audio, widgets,
+generated quiz variants, two-way Anki or Obsidian sync, and feed-reader server APIs.
+They add surface before the core loop is proven. Cross-document questions (PR-L),
+PDF (PR-G) and EPUB (PR-H) wait for the Stage 2 exit. Kobo and Libby (PR-I, PR-J)
+can follow PR-T, since exported highlights fit its card flow. Libby
+[documents per-title export](https://help.libbyapp.com/en-us/6151.htm).
 
 ### Learning loop and follow-on work
 
@@ -197,7 +258,7 @@ integration are outside scope.
 | --- | --- | --- | --- |
 | PR-K: Embeddings and semantic search | Versioned embedding jobs, indexing, deletion/rebuild, lexical fallback | A judged retrieval set measures relevance; document changes/deletions cannot leave stale visible results; provider privacy/budget controls apply | PR-B/E |
 | PR-L: Cross-document Explore | Retrieval-grounded answers with inspectable citations and abstention | Answerable and unsupported questions exercise relevance, conflicting sources, injection attempts, and deleted sources; assess entailment separately from valid IDs | PR-B/K |
-| PR-M: Personalized finite feed | At most ten daily cards with topic diversity and explainable preferences | Deterministic tests cover sparse libraries, duplicates, muted topics, day boundaries, concurrent requests, and a clear end state | PR-B/E; K if semantic ranking used |
+| PR-M: Personalized finite feed (article picks are covered by PR-P and PR-Q; this row covers idea cards) | At most ten daily cards with topic diversity and explainable preferences | Deterministic tests cover sparse libraries, duplicates, muted topics, day boundaries, concurrent requests, and a clear end state | PR-B/E; K if semantic ranking used |
 | PR-N: Learning organization | Collections, editable preferences, and understandable progress | Test ownership, offline reconciliation, accessibility, and transparent metric definitions; avoid unsupported learning claims | PR-D/M |
 
 ## 6. MVP exit and release operations
@@ -233,7 +294,7 @@ scheduling and cross-discipline synthesis should follow measured retrieval and
 learning-quality results. Validate untested workflows before assigning dates or
 GitHub PR numbers.
 
-Defer FSRS, OCR, audio/video/transcripts, social features, hosted multi-user
+Defer OCR, audio/video/transcripts, social features, hosted multi-user
 operations, and analytics infrastructure until a concrete user need justifies
-their own scoped PRs. Revisit this sequence after each accepted milestone using
+their own scoped PRs. FSRS waits for the PR-Z conditions. Revisit this sequence after each accepted milestone using
 measured failures, quality, latency, and operating cost.
