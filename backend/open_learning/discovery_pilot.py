@@ -117,7 +117,15 @@ SOURCES = {
         "Global Voices",
         {"latin-america", "americas", "society"},
     ),
-    "https://www.euractiv.com/feed/": ("Euractiv", {"europe", "world-affairs"}),
+    "https://www.eurozine.com/feed/": ("Eurozine", {"europe", "society", "culture"}),
+    "https://aeon.co/feed.rss": ("Aeon", {"society", "culture", "psychology"}),
+    "https://psyche.co/feed.rss": ("Psyche", {"psychology", "learning"}),
+    "https://undark.org/feed/": ("Undark", {"science", "health"}),
+    "https://ourworldindata.org/atom.xml": ("Our World in Data", {"health", "economy", "food"}),
+    "https://asteriskmag.com/feed": ("Asterisk", {"science", "technology"}),
+    "https://publicdomainreview.org/rss.xml": ("The Public Domain Review", {"society", "culture"}),
+    "https://www.noemamag.com/feed/": ("Noema", {"technology", "society"}),
+    "https://news.mit.edu/rss/feed": ("MIT News", {"science", "technology", "automation"}),
 }
 
 
@@ -231,7 +239,8 @@ def recommendations(db, interests):
     ranked = []
     for article, source_url in rows:
         path = urlsplit(article.url).path
-        if "live-blog" in path or "liveblog" in path:
+        # Live blogs and video pages have too little text to learn from.
+        if "live-blog" in path or "liveblog" in path or "/videos/" in path:
             continue
         _, rated_at = feedback.get(article_key(article.url), (None, current))
         if rated_at < current - RATED_VISIBLE:
@@ -256,13 +265,16 @@ def recommendations(db, interests):
     for entry in other:
         exploratory.setdefault(entry[2], entry)
     ordered = [*matched[:4], *list(exploratory.values())[:2], *ranked] if matched else ranked
-    picks, seen, counts = [], set(), Counter()
+    picks, seen, counts, unrated = [], set(), Counter(), 0
     for _, article, publisher, matches in ordered:
         identity = article_key(article.url)
-        if identity in seen or counts[publisher] >= 2:
+        rating = feedback.get(identity, (None,))[0]
+        if identity in seen or (rating is None and (counts[publisher] >= 2 or unrated == 6)):
             continue
         seen.add(identity)
-        counts[publisher] += 1
+        if rating is None:
+            counts[publisher] += 1
+            unrated += 1
         picks.append(
             {
                 "id": article.id,
@@ -271,11 +283,9 @@ def recommendations(db, interests):
                 "publisher": publisher,
                 "published_at": article.published_at,
                 "matched_interests": matches,
-                "rating": feedback.get(identity, (None,))[0],
+                "rating": rating,
             }
         )
-        if len(picks) == 6:
-            break
     return {
         "interests": [{"id": key, "label": value[0]} for key, value in INTERESTS.items()],
         "items": picks,

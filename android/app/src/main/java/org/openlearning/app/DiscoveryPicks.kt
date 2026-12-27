@@ -59,7 +59,7 @@ fun DiscoveryPicks.withRating(id: String, rating: String?) =
 data class DiscoveryPicks(val interests: List<DiscoveryInterest>, val items: List<ArticlePick>)
 
 @Composable
-internal fun DiscoveryRecommendations(config: Connection, model: LearningViewModel) {
+internal fun DiscoveryRecommendations(config: Connection, model: LearningViewModel, added: Set<String>) {
     val preferences = LocalContext.current.getSharedPreferences("discovery_interests", 0)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = config.scope
@@ -119,7 +119,10 @@ internal fun DiscoveryRecommendations(config: Connection, model: LearningViewMod
         }
         if (failed && response != null) Text("Refresh failed. Showing the last recommendations.")
         response?.items.orEmpty().forEach { pick ->
-            PickCard(pick, saving = pick.id in saving, unsaved = unsaved == pick.id) { rate(pick, it) }
+            PickCard(
+                pick, saving = pick.id in saving, unsaved = unsaved == pick.id,
+                added = pick.url in added, onLearn = { model.importUrl(pick.url) },
+            ) { rate(pick, it) }
         }
     }
     if (editing) {
@@ -132,7 +135,9 @@ internal fun DiscoveryRecommendations(config: Connection, model: LearningViewMod
 }
 
 @Composable
-internal fun PickCard(pick: ArticlePick, saving: Boolean, unsaved: Boolean, onRate: (String?) -> Unit) {
+internal fun PickCard(
+    pick: ArticlePick, saving: Boolean, unsaved: Boolean, added: Boolean, onLearn: () -> Unit, onRate: (String?) -> Unit,
+) {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(pick.title, style = MaterialTheme.typography.titleMedium)
@@ -143,6 +148,7 @@ internal fun PickCard(pick: ArticlePick, saving: Boolean, unsaved: Boolean, onRa
                     Text(pick.matchedInterests.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                 }
                 SourceLink(pick.url, "Read article")
+                TextButton(onClick = onLearn, enabled = !added) { Text(if (added) "Added to learning" else "Learn this") }
             }
             val label = ratingLabel(pick.rating)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

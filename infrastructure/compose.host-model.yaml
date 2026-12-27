@@ -1,0 +1,17 @@
+# For a model server that listens only on this computer (127.0.0.1). The API and
+# worker join the host network to reach it; the API and database stay on loopback.
+# Linux only:
+#   podman compose --env-file .env -f infrastructure/compose.yaml -f infrastructure/compose.host-model.yaml up --build -d
+services:
+  db:
+    ports:
+      - 127.0.0.1:15432:5432
+  api:
+    network_mode: host
+    environment:
+      OL_DATABASE_URL: postgresql+psycopg2://openlearning:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@127.0.0.1:15432/openlearning
+    command: [.venv/bin/uvicorn, open_learning.main:app, --host, 127.0.0.1, --port, '8000', --no-access-log]
+  worker:
+    network_mode: host
+    environment:
+      OL_DATABASE_URL: postgresql+psycopg2://openlearning:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@127.0.0.1:15432/openlearning

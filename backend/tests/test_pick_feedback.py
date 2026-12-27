@@ -60,6 +60,23 @@ def test_rated_pick_keeps_its_place_then_leaves(client, factory, rating):
     assert picks(client) == {"Quiet history": None}
 
 
+def test_rated_picks_do_not_take_slots_from_new_ones(client, factory):
+    sources = list(SOURCES)
+    old = [add_article(factory, f"Old {i}", source=sources[i]) for i in range(6)]
+    for item in old:
+        rate(client, item, "worthwhile")
+    for i in range(6):
+        add_article(factory, f"New {i}", source=sources[i])
+    shown = picks(client)
+    assert sorted(t for t, rating in shown.items() if rating is None) == [f"New {i}" for i in range(6)]
+    assert sum(rating == "worthwhile" for rating in shown.values()) == 6
+
+
+def test_video_pages_are_not_recommended(client, factory):
+    add_article(factory, "A film", path="videos/film")
+    assert picks(client) == {}
+
+
 def test_rating_can_change_and_be_undone(client, factory):
     item = add_article(factory, "AI chips")
     rate(client, item, "worthwhile")

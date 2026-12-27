@@ -125,8 +125,13 @@ Set `OL_STARTER_SOURCES_ENABLED=true` when starting the worker directly to
 enable automatic starter subscriptions outside Compose. A starter feed you
 unsubscribe from stays removed until you add its URL again.
 
-Mark each pick **Worth reading** or **Not for me**. A rated pick can keep its place
-for 12 hours, so you can undo it, and is not recommended again after that. Ratings
+Tap **Learn this** on a pick to turn the article into insight cards you can
+question and review. This needs a running inference server; picks do not.
+The bundled publishers were chosen for free full text, checked in December 2026;
+publishers can change that. Some long Ars Technica features give only their first page.
+
+Mark each pick **Worth reading** or **Not for me**. A rated pick stays listed
+for 12 hours, so you can undo it, without taking a new pick's slot, and is not recommended again after that. Ratings
 do not change the ranking yet. To score the pilot, count worthwhile picks by local day:
 
 ```sh

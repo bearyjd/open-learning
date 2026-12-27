@@ -145,7 +145,8 @@ Ratings live in `pick_feedback`, not on `discovered_items`, because discovery ro
 are pruned. Each row is keyed by the article link without its fragment, final
 slash or `utm_` parameters, and copies the title, snippet and publisher. The same
 article from two feeds therefore shares one rating, and a rediscovered article
-keeps it. A rated pick can stay in the list for 12 hours and is excluded afterwards.
+keeps it. A rated pick stays in the list for 12 hours, outside the six unrated slots
+and the per-publisher limit, and is excluded afterwards.
 Ratings do not influence the score of other articles. Picks are still computed on
 each request, so newly polled articles can change the list during a day.
 

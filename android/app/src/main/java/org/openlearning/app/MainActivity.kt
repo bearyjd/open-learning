@@ -152,9 +152,11 @@ private enum class Destination(val title: String, val icon: ImageVector) {
     }
 }
 @Composable private fun Discover(state: ScreenState, input: String, change: (String) -> Unit, import: () -> Unit, writeNote: () -> Unit, openNotes: () -> Unit, model: LearningViewModel, connection: Connection?, sharedArticle: Boolean) {
+    // Articles already queued or turned into ideas, so a pick is not imported twice.
+    val added = remember(state.jobs, state.feed) { (state.jobs.map { it.url } + state.feed.map { it.sourceUrl }).toSet() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
         item { PageTitle("Follow a good idea.", "Turn something you read into something you understand.") }
-        if (connection != null && !sharedArticle) item(key = "recommendations") { DiscoveryRecommendations(connection, model) }
+        if (connection != null && !sharedArticle) item(key = "recommendations") { DiscoveryRecommendations(connection, model, added) }
         item {
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -168,7 +170,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
                 }
             }
         }
-        if (connection != null && sharedArticle) item(key = "recommendations") { DiscoveryRecommendations(connection, model) }
+        if (connection != null && sharedArticle) item(key = "recommendations") { DiscoveryRecommendations(connection, model, added) }
         if (state.jobs.isNotEmpty()) item { ImportJobs(state.jobs, model) }
         item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Today's ideas", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
