@@ -61,6 +61,8 @@ adding headers, so it does not mutate shared response data. Derivation reads bou
 SQL-truncated current document and insight text, with no persisted derived
 profile. Forgotten and superseded sources lose their influence on the next read;
 explicitly pinned terms remain until deleted and occur in database backups.
+Article ratings reveal reading interests. They persist until undone or deleted
+through the API and occur in database backups; their routes are also `no-store`.
 Pin admission is capped at 30, with normalized terms limited to 80 characters and
 five Unicode words. Ranking is limited to a 500-item queue window. These local,
 authenticated operations introduce no network fetch or SSRF surface.

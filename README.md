@@ -122,7 +122,26 @@ topics and regions. The worker subscribes to the starter feeds on startup and
 polls them in the background. Use **Refresh articles** to read the latest
 results after the first poll. Discovery does not require an inference server.
 Set `OL_STARTER_SOURCES_ENABLED=true` when starting the worker directly to
-enable automatic starter subscriptions outside Compose.
+enable automatic starter subscriptions outside Compose. A starter feed you
+unsubscribe from stays removed until you add its URL again.
+
+Tap **Learn this** on a pick to turn the article into insight cards you can
+question and review. This needs a running inference server; picks do not.
+The bundled publishers were chosen for free full text, checked in December 2026;
+publishers can change that. Some long Ars Technica features give only their first page.
+
+Mark each pick **Worth reading** or **Not for me**. A rated pick stays listed
+for 12 hours, so you can undo it, without taking a new pick's slot, and is not recommended again after that. Ratings
+do not change the ranking yet. To score the pilot, count worthwhile picks by local day:
+
+```sh
+curl --fail --silent 'http://127.0.0.1:8000/api/v1/discover/feedback?limit=500' \
+  -H "Authorization: Bearer $OL_API_TOKEN" | python3 -c '
+import collections, datetime, json, sys
+rows = [r for r in json.load(sys.stdin) if r["rating"] == "worthwhile"]
+day = lambda r: datetime.datetime.fromisoformat(r["rated_at"]).astimezone().date()
+for date, count in sorted(collections.Counter(map(day, rows)).items()): print(date, count)'
+```
 
 Install a full JDK 17+ (the build was verified with Temurin 21) and Android SDK
 platform 36/build-tools 36.0.0. A JRE alone lacks required build tools. Set `ANDROID_HOME`

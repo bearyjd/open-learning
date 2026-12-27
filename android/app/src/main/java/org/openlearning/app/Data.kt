@@ -52,6 +52,8 @@ fun Response<Unit>.isGone() = isSuccessful || code() == 404
 
 interface LearningApi {
     @GET("api/v1/discover/picks") suspend fun discoveryPicks(@HttpQuery("interest") interests: List<String>): DiscoveryPicks
+    @PUT("api/v1/discover/picks/{id}/feedback") suspend fun ratePick(@Path("id") id: String, @Body body: PickRating)
+    @DELETE("api/v1/discover/picks/{id}/feedback") suspend fun undoPickRating(@Path("id") id: String)
     @GET("api/v1/feed/today") suspend fun feed(): List<Insight>
     @GET("api/v1/library") suspend fun library(): List<Insight>
     @GET("api/v1/insights/{id}") suspend fun insight(@Path("id") id: String): Insight

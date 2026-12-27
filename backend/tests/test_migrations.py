@@ -85,6 +85,27 @@ def test_0007_pinned_topics_roundtrip(database_url):
     engine.dispose()
 
 
+def test_0008_pick_feedback_roundtrip(database_url):
+    engine = create_engine(database_url)
+    ok(database_url, "upgrade", "head")
+    insert = (
+        "INSERT INTO pick_feedback (url,item_id,title,snippet,publisher,matched_interests,rating,"
+        "rated_at) VALUES (:u,'i','t','s','p','[]',:r,:n)"
+    )
+    run(engine, insert, u="https://a.example/x", r="worthwhile", n=NOW)
+    for url, rating in (("https://a.example/x", "not_for_me"), ("https://a.example/y", "meh")):
+        with pytest.raises(IntegrityError):
+            run(engine, insert, u=url, r=rating, n=NOW)
+    ok(database_url, "check")
+    ok(database_url, "downgrade", "0007")
+    tables = set(inspect(engine).get_table_names())
+    assert tables.isdisjoint({"pick_feedback", "removed_starter_feeds"})
+    assert "pinned_topics" in tables
+    ok(database_url, "upgrade", "head")
+    ok(database_url, "check")
+    engine.dispose()
+
+
 def seed_note_rows(engine):
     run(engine, "INSERT INTO sources (id, url, title, kind, label, created_at) VALUES "
         "('s2', 'note:abc', 'Note', 'note', 'lbl', :n)", n=NOW)
@@ -112,7 +133,7 @@ def test_upgrade_downgrade_roundtrip(database_url):
     assert refused.returncode != 0
     assert "note jobs" in refused.stdout + refused.stderr
     # PostgreSQL rolls the whole run back (still head); SQLite keeps the completed 0004 downgrade.
-    expected = "0007" if database_url.startswith("postgresql") else "0003"
+    expected = "0008" if database_url.startswith("postgresql") else "0003"
     assert ok(database_url, "current").stdout.split()[0] == expected
     assert run(engine, "SELECT COUNT(*) FROM jobs WHERE kind = 'note'").scalar() == 3
 
@@ -248,7 +269,7 @@ def test_0005_document_versions_roundtrip(database_url):
     refused = alembic(database_url, "downgrade", "0004")
     assert refused.returncode != 0
     assert "superseded" in refused.stdout + refused.stderr
-    expected = "0007" if database_url.startswith("postgresql") else "0005"
+    expected = "0008" if database_url.startswith("postgresql") else "0005"
     assert ok(database_url, "current").stdout.split()[0] == expected
 
     run(engine, "DELETE FROM documents WHERE id = 'd1'")

@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .feed_fetching import FeedError, fetch_feed
 from .fetching import FetchError, validate_url
-from .models import DiscoveredItem, Feed, now
+from .models import DiscoveredItem, Feed, RemovedStarterFeed, now
 
 MAX_FEEDS = 50
 MAX_ITEMS = 50
@@ -161,13 +161,16 @@ def create_feed(factory, settings, url: str) -> dict:
             db.flush()
         except IntegrityError as error:
             raise HTTPException(409, "Feed already subscribed") from error
+        db.execute(delete(RemovedStarterFeed).where(RemovedStarterFeed.url == url))
         _store_items(db, feed, result.feed)
         _prune_items(db, feed)
         return feed_output(feed)
 
 
-def delete_feed(db, feed_id):
+def delete_feed(db, feed_id, starter_urls=()):
     feed = lock_feed(db, feed_id)
+    if feed.url in starter_urls:
+        db.merge(RemovedStarterFeed(url=feed.url))
     # SQLite installations may not enable FK enforcement; delete explicitly too.
     db.execute(delete(DiscoveredItem).where(DiscoveredItem.feed_id == feed_id))
     db.delete(feed)

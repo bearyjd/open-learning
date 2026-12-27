@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class InsightOutput(BaseModel):
@@ -68,6 +68,18 @@ class DiscoveredOutput(BaseModel):
 class DiscoveryPage(BaseModel):
     items: list[DiscoveredOutput]
     next_cursor: str | None
+
+
+class PickFeedbackOutput(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    item_id: str
+    url: str
+    title: str
+    snippet: str
+    publisher: str
+    matched_interests: list[str]
+    rating: str
+    rated_at: datetime
 
 
 class NoteOutput(BaseModel):

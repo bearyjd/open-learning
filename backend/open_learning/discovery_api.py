@@ -18,18 +18,26 @@ from .discovery import (
     lock_sqlite_writes,
     refresh_feed,
 )
-from .discovery_pilot import recommendations
+from .discovery_pilot import SOURCES, clear_feedback, rate_pick, recommendations
 from .discovery_ranking import relevance_page
 from .fetching import FetchError
-from .models import DiscoveredItem, Feed
-from .schemas import DiscoveryPage, FeedOutput, JobOutput
+from .models import DiscoveredItem, Feed, PickFeedback
+from .schemas import DiscoveryPage, FeedOutput, JobOutput, PickFeedbackOutput
 from .services import enqueue_url
 from .topics import profile, score_item
+
+MAX_INTERESTS = 100
 
 
 class FeedInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(min_length=1, max_length=2048)
+
+
+class PickFeedbackInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rating: Literal["worthwhile", "not_for_me"]
+    interests: list[str] = Field(default=[], max_length=MAX_INTERESTS)
 
 
 def _cursor(item):
@@ -66,8 +74,34 @@ def _lock_item(db, item_id):
 
 def mount_discovery(api, database):
     @api.get("/discover/picks")
-    def picks(interest: list[str] = Query(default=[], max_length=40), db=Depends(database)):
+    def picks(
+        interest: list[str] = Query(default=[], max_length=MAX_INTERESTS),
+        db=Depends(database),
+    ):
         return recommendations(db, interest)
+
+    @api.put("/discover/picks/{item_id}/feedback", status_code=204)
+    def rate(item_id: str, payload: PickFeedbackInput, db=Depends(database)):
+        rate_pick(db, item_id, payload.rating, payload.interests)
+
+    @api.delete("/discover/picks/{item_id}/feedback", status_code=204)
+    def undo_rating(item_id: str, db=Depends(database)):
+        clear_feedback(db, item_id)
+
+    @api.get("/discover/feedback", response_model=list[PickFeedbackOutput])
+    def feedback(
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=1_000_000),
+        db=Depends(database),
+    ):
+        return list(
+            db.scalars(
+                select(PickFeedback)
+                .order_by(PickFeedback.rated_at.desc(), PickFeedback.url)
+                .limit(limit)
+                .offset(offset)
+            )
+        )
 
     @api.post("/feeds", status_code=201, response_model=FeedOutput)
     def subscribe(payload: FeedInput, request: Request):
@@ -82,7 +116,7 @@ def mount_discovery(api, database):
 
     @api.delete("/feeds/{feed_id}", status_code=204)
     def unsubscribe(feed_id: str, db=Depends(database)):
-        delete_feed(db, feed_id)
+        delete_feed(db, feed_id, SOURCES)
 
     @api.post("/feeds/{feed_id}/refresh", response_model=FeedOutput)
     def refresh(feed_id: str, request: Request):

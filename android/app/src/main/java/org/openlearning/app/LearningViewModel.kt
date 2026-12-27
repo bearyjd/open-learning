@@ -167,6 +167,18 @@ class LearningViewModel(application: Application, savedState: SavedStateHandle) 
     }
     suspend fun discoveryPicks(config: Connection, interests: List<String>): DiscoveryPicks =
         container.repository(config).api.discoveryPicks(interests)
+    /** A null [rating] undoes it. Runs in the view model so leaving the screen does not lose the tap. */
+    fun ratePick(config: Connection, id: String, rating: String?, interests: List<String>, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val saved = try {
+                val api = container.repository(config).api
+                if (rating == null) api.undoPickRating(id) else api.ratePick(id, PickRating(rating, interests))
+                true
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { false }
+            done(saved)
+        }
+    }
 
     fun refresh() = request { repository ->
         supervisorScope {

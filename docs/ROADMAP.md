@@ -99,7 +99,7 @@ starts, because the pilot cannot be scored without it.
 
 | Proposed PR | Deliverable | Acceptance | Size | Depends on |
 | --- | --- | --- | --- | --- |
-| PR-P: Pick feedback | Before the pilot: "Worth reading" and "Not for me", both undoable, stored in their own table with the title, snippet, publisher and matched interests, because discovery rows are pruned. After the pilot: "Already saw it", "Hide publisher", and selected interests stored on the server instead of the phone | Feedback survives pruning, reinstall and restart. A hidden publisher never appears. Skipped picks stay unlabeled. A pick shows when a preference affected it. Feedback can be deleted | M | Stage 0 |
+| PR-P: Pick feedback (first part implemented; device run pending) | Before the pilot: "Worth reading" and "Not for me", both undoable, stored in their own table with the title, snippet, publisher and matched interests, because discovery rows are pruned. After the pilot: "Already saw it", "Hide publisher", and selected interests stored on the server instead of the phone | Feedback survives pruning, reinstall and restart. A hidden publisher never appears. Skipped picks stay unlabeled. A pick shows when a preference affected it. Feedback can be deleted | M | Stage 0 |
 | PR-Q: Daily edition | Freeze up to six picks per day, group repeat coverage of one story, show fewer when candidates are weak, and end with a clear "done for today" | Same picks all day across refresh and restart. Tests cover day boundaries, time zones, concurrent requests and an empty catalog | S | PR-P |
 
 **Stage 1 exit:** the section 3 target, at least two articles worth opening on five
